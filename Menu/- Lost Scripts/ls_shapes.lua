@@ -1807,9 +1807,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 
 		self.skipBlock = true -- Start of item selection block
 		if self.itemList:IsItemSelected(0) and itemSelCount > 0 then -- Prevent <None> from being part of multi-selections
-			self.itemList:AddItem("", false)
-			self.itemList:SetSelItem(self.itemList:GetItem(self.itemList:CountItems() - 1), false, false)
-			self.itemList:RemoveItem(self.itemList:CountItems() - 1, false)
+			self.itemList:SetSelItem(self.itemList:GetItem(0), false, false)
 		end
 		local add = false
 		for i = 1, self.itemList:CountItems() - 1 do
@@ -1932,9 +1930,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 
 		self.skipBlock = true -- Start of item selection block
 		if self.itemList:IsItemSelected(0) and itemSelCount > 0 then -- Prevent <None> from being part of multi-selections
-			self.itemList:AddItem("", false)
-			self.itemList:SetSelItem(self.itemList:GetItem(self.itemList:CountItems() - 1), false, false)
-			self.itemList:RemoveItem(self.itemList:CountItems() - 1, false)
+			self.itemList:SetSelItem(self.itemList:GetItem(0), false, false)
 		end
 		local add = false
 		if (style and styleIsEdit) then
@@ -2044,10 +2040,8 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		end
 
 		self.skipBlock = true -- Start of item selection block
-		if self.itemList:IsItemSelected(0) and itemSelCount > 0 then -- Prevent <None> from being part of multi-selections
-			self.itemList:AddItem("", false)
-			self.itemList:SetSelItem(self.itemList:GetItem(self.itemList:CountItems() - 1), false, false)
-			self.itemList:RemoveItem(self.itemList:CountItems() - 1, false)
+		if self.itemList:IsItemSelected(0) and itemSelCount > 0 then -- Prevent <None> from being part of multi-selections (Slightly different behavior in this case, why?)
+			self.itemList:SetSelItem(self.itemList:GetItem(0), false, false)
 		end
 		local add, last = false, false
 		for i = 1, self.itemList:CountItems() - 1 do
@@ -3329,7 +3323,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 		end
 		if LS_Shapes.mode < 2 then -- SHAPE Modes
 			if self.skipBlock == true then -- Try to avoid unwanted call to Update/UpdateWidgets bellow upon selecting, no matter how, a list item!
-				if LS_Shapes.pointBasedSel and not (toolName:find("SelectShape" or toolName:find("Freehand" or toolName:find("Eraser") or toolName:find("Brush")))) then --if (LS_Shapes.pointBasedSel and toolName:find("SelectPoints")) then
+				if LS_Shapes.pointBasedSel and not (toolName:find("SelectShape") or toolName:find("Freehand") or toolName:find("Eraser") or toolName:find("Brush")) then --if (LS_Shapes.pointBasedSel and toolName:find("SelectPoints")) then
 					if shapeSelCount == 0 then
 						self.count = 0
 					end
@@ -3360,7 +3354,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 					end
 				end
 				---[=[Experimental Point-Based Selection Mode...
-				if LS_Shapes.pointBasedSel and not (toolName:find("SelectShape" or toolName:find("Freehand" or toolName:find("Eraser") or toolName:find("Brush")))) then
+				if LS_Shapes.pointBasedSel and not (toolName:find("SelectShape") or toolName:find("Freehand") or toolName:find("Eraser") or toolName:find("Brush")) then
 					for i = 0, mesh:CountShapes() - 1 do
 						local shape = mesh:Shape(i)
 						if shape.fSelected == true then -- Select selected shape's points
