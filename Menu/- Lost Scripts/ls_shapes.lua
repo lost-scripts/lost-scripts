@@ -1806,6 +1806,11 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		end
 
 		self.skipBlock = true -- Start of item selection block
+		if self.itemList:IsItemSelected(0) and itemSelCount > 0 then -- Prevent <None> from being part of multi-selections
+			self.itemList:AddItem("", false)
+			self.itemList:SetSelItem(self.itemList:GetItem(self.itemList:CountItems() - 1), false, false)
+			self.itemList:RemoveItem(self.itemList:CountItems() - 1, false)
+		end
 		local add = false
 		for i = 1, self.itemList:CountItems() - 1 do
 			local shape = mesh:Shape(i - 1) --print(i, ": ", shape and "Name: " .. shape:Name() or "NO SHAPE")
@@ -1926,6 +1931,11 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		end
 
 		self.skipBlock = true -- Start of item selection block
+		if self.itemList:IsItemSelected(0) and itemSelCount > 0 then -- Prevent <None> from being part of multi-selections
+			self.itemList:AddItem("", false)
+			self.itemList:SetSelItem(self.itemList:GetItem(self.itemList:CountItems() - 1), false, false)
+			self.itemList:RemoveItem(self.itemList:CountItems() - 1, false)
+		end
 		local add = false
 		if (style and styleIsEdit) then
 			for i = 0, styleCount - 1 do --for i = 1, self.itemList:CountItems() - 1 do
@@ -2034,6 +2044,11 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		end
 
 		self.skipBlock = true -- Start of item selection block
+		if self.itemList:IsItemSelected(0) and itemSelCount > 0 then -- Prevent <None> from being part of multi-selections
+			self.itemList:AddItem("", false)
+			self.itemList:SetSelItem(self.itemList:GetItem(self.itemList:CountItems() - 1), false, false)
+			self.itemList:RemoveItem(self.itemList:CountItems() - 1, false)
+		end
 		local add, last = false, false
 		for i = 1, self.itemList:CountItems() - 1 do
 			local group = mesh:Group(i - 1)
