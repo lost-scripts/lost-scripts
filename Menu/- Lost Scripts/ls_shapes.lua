@@ -4,7 +4,7 @@
 
 ScriptName = "LS_Shapes"
 ScriptBirth = "20220918-0248"
-ScriptBuild = "20261123-1606"
+ScriptBuild = "20261129-1848"
 ScriptVersion = "0.4.3"
 ScriptStage = "BETA"
 ScriptTarget = "Moho® 14.5+ Pro"
@@ -294,12 +294,13 @@ LS_ShapesDialog.MULTI3					= MOHO.MSG_BASE + 71
 LS_ShapesDialog.MULTI4					= MOHO.MSG_BASE + 72
 LS_ShapesDialog.APPLY					= MOHO.MSG_BASE + 73; LS_ShapesDialog.F.APPLY = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
 LS_ShapesDialog.APPLY_ALT				= MOHO.MSG_BASE + 74; LS_ShapesDialog.F.APPLY_ALT = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
-LS_ShapesDialog.SWATCHSLIDER			= MOHO.MSG_BASE + 75; LS_ShapesDialog.F.SWATCHSLIDER = MOHO.MSGF_NOTUNDO + MOHO.MSGF_PASS
-LS_ShapesDialog.INFO					= MOHO.MSG_BASE + 76; LS_ShapesDialog.F.INFO = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.APPLY_CTRL				= MOHO.MSG_BASE + 75; LS_ShapesDialog.F.APPLY_CTRL = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
+LS_ShapesDialog.SWATCHSLIDER			= MOHO.MSG_BASE + 76; LS_ShapesDialog.F.SWATCHSLIDER = MOHO.MSGF_NOTUNDO + MOHO.MSGF_PASS
+LS_ShapesDialog.INFO					= MOHO.MSG_BASE + 77; LS_ShapesDialog.F.INFO = MOHO.MSGF_NOTUNDO
 
-LS_ShapesDialog.DUMMY					= MOHO.MSG_BASE + 77
-LS_ShapesDialog.CHANGE					= MOHO.MSG_BASE + 78; LS_ShapesDialog.F.CHANGE = MOHO.MSGF_NOTUNDO -- ⚠ Always double-check the uniqueness of this one!
-LS_ShapesDialog.NONE					= MOHO.MSG_BASE + 79; LS_ShapesDialog.F.CHANGE = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.DUMMY					= MOHO.MSG_BASE + 78
+LS_ShapesDialog.CHANGE					= MOHO.MSG_BASE + 79; LS_ShapesDialog.F.CHANGE = MOHO.MSGF_NOTUNDO -- ⚠ Always double-check the uniqueness of this one!
+LS_ShapesDialog.NONE					= MOHO.MSG_BASE + 80; LS_ShapesDialog.F.CHANGE = MOHO.MSGF_NOTUNDO
 
 LS_ShapesDialog.MAINMENU				= MOHO.MSG_BASE +  300; LS_ShapesDialog.F.MAINMENU = {[6] = MOHO.MSGF_REOPEN, [7] = MOHO.MSGF_REOPEN, [8] = MOHO.MSGF_REOPEN, [9] = MOHO.MSGF_REOPEN}
 LS_ShapesDialog.MULTIMENU				= MOHO.MSG_BASE +  400
@@ -406,7 +407,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				end
 				l:AddPadding(9)
 				d.modeBut = LM.GUI.Button("    MODE    ", self.MODE)
-				d.modeBut:SetAlternateMessage(self.MODE_ALT)
+				d.modeBut:SetAltMessage(self.MODE_ALT)
 				l:AddChild(d.modeBut)
 			l:Pop() --H
 			l:AddPadding(3)
@@ -423,7 +424,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 			end
 
 			d.itemVisCheck = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_item_vis_1", "", true, self.VIS, false) --"ls_item_vis_" .. (math.random() < 0.5 and 0 or math.random(1, 5))
-			d.itemVisCheck:SetAlternateMessage(self.VIS_ALT)
+			d.itemVisCheck:SetAltMessage(self.VIS_ALT)
 			d.itemName = LM.GUI.TextControl(mainW - d.itemVisCheck:Width() - (LS_Shapes.showPreview and 3 or 2), "Sel. Item Name", self.NAME, -1) --20240207-2030: wat? -1 instead of LM.GUI.FIELD_TEXT seems to make the enter key work??
 			d.itemName:SetValue("")
 			l:AddChild(d.itemName, LM.GUI.ALIGN_FILL, 0)
@@ -446,20 +447,20 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				
 				l:AddPadding(3)
 				d.raise = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_order_raise", "", false, self.RAISE, true)
-				d.raise:SetAlternateMessage(self.RAISE_ALT)
+				d.raise:SetAltMessage(self.RAISE_ALT)
 				--d.raise:SetContinuousMessages(0.2) -- It would require quite extra logic in HandleMessage...
 				l:AddChild(d.raise, LM.GUI.ALIGN_FILL, 0)
 
 				l:AddPadding(2)
 				d.animOrder = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_order_anim" .. (d.large and "_lg" or ""), "", true, self.ANIMORDER, true)
-				d.animOrder:SetAlternateMessage(self.ANIMORDER_ALT)
+				d.animOrder:SetAltMessage(self.ANIMORDER_ALT)
 				d.animOrder:SetToolTip(MOHO.Localize("/LS/Shapes/AnimatedShapeOrder=Animated Shape Order" .. " (<alt> " .. MOHO.Localize("/Windows/Style/Reset=Reset") .. ")"))
 				d.animOrder.prop = {v = 11, pro = true, tooltip = false} table.insert(d.w, d.animOrder)
 				l:AddChild(d.animOrder, LM.GUI.ALIGN_FILL, 0)
 				l:AddPadding(2)
 
 				d.lower = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_order_lower", "", false, self.LOWER, true)
-				d.lower:SetAlternateMessage(self.LOWER_ALT)
+				d.lower:SetAltMessage(self.LOWER_ALT)
 				--d.lower:SetContinuousMessages(0.2) -- It would require quite extra logic in HandleMessage...
 				l:AddChild(d.lower, LM.GUI.ALIGN_FILL, 0)
 			l:Pop() --V
@@ -467,17 +468,17 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 
 			l:PushV(LM.GUI.ALIGN_BOTTOM, 0)
 				d.selectAllBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_sel_all", MOHO.Localize("/Menus/Edit/SelectAll=Select All") .. " (<alt> " .. MOHO.Localize("/Menus/Edit/SelectInverse=Select Inverse") .. ")", false, self.SELECTALL, true) --<alt> Select Cluster
-				d.selectAllBut:SetAlternateMessage(self.SELECTALL_ALT)
+				d.selectAllBut:SetAltMessage(self.SELECTALL_ALT)
 				l:AddChild(d.selectAllBut, LM.GUI.ALIGN_FILL)
 				l:AddPadding(3)
 
 				d.selectMatchingBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_sel_similar", "", false, self.SELECTMATCHING, true)
-				d.selectMatchingBut:SetAlternateMessage(self.SELECTMATCHING_ALT)
+				d.selectMatchingBut:SetAltMessage(self.SELECTMATCHING_ALT)
 				l:AddChild(d.selectMatchingBut, LM.GUI.ALIGN_FILL)
 				l:AddPadding(3)
 
 				d.selectPtBasedBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_sel_pt_based", "", true, self.SELECTPTBASED, true)
-				d.selectPtBasedBut:SetAlternateMessage(self.SELECTPTBASED_ALT)
+				d.selectPtBasedBut:SetAltMessage(self.SELECTPTBASED_ALT)
 				l:AddChild(d.selectPtBasedBut, LM.GUI.ALIGN_FILL)
 				l:AddPadding(3)
 
@@ -494,7 +495,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				l:AddPadding(3)
 
 				d.deleteBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_delete", MOHO.Localize("/Windows/Style/Delete=Delete"), false, self.DELETE, true) --"<alt> Delete entire Liquid Shape"? 
-				d.deleteBut:SetAlternateMessage(self.DELETE_ALT)
+				d.deleteBut:SetAltMessage(self.DELETE_ALT)
 				l:AddChild(d.deleteBut, LM.GUI.ALIGN_FILL, 0)
 
 				l:AddPadding(4)
@@ -502,17 +503,17 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				l:AddPadding(4)
 
 				d.copyBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_edit_copy", MOHO.Localize("/Windows/Library/Copy=Copy") .. " (<alt> " .. MOHO.Localize("/LS/Shapes/HEXToClipboard=HEX To Clipboard") .. ")", false, self.COPY, true)
-				d.copyBut:SetAlternateMessage(self.COPY_ALT)
+				d.copyBut:SetAltMessage(self.COPY_ALT)
 				l:AddChild(d.copyBut, LM.GUI.ALIGN_FILL, 0)
 				l:AddPadding(3)
 
 				d.pasteBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_edit_paste", MOHO.Localize("/Windows/Style/Paste=Paste") .. " (<alt> " .. MOHO.Localize("/LS/Shapes/ColorFromClipboard=Color From Clipboard") .. ")", false, self.PASTE, true)
-				d.pasteBut:SetAlternateMessage(self.PASTE_ALT)
+				d.pasteBut:SetAltMessage(self.PASTE_ALT)
 				l:AddChild(d.pasteBut, LM.GUI.ALIGN_FILL, 0)
 				l:AddPadding(3)
 
 				d.resetBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_edit_reset" , MOHO.Localize("/Windows/Style/Reset=Reset"), false, self.RESET, true)
-				d.resetBut:SetAlternateMessage(self.RESET_ALT)
+				d.resetBut:SetAltMessage(self.RESET_ALT)
 				d.resetBut:SetToolTip(MOHO.Localize("/Windows/Style/Reset=Reset") .. " (<alt> " .. MOHO.Localize("/LS/Shapes/Full=Full") .. ")")
 				l:AddChild(d.resetBut, LM.GUI.ALIGN_FILL, 0)
 				l:AddPadding(3)
@@ -544,28 +545,28 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 			l:AddPadding(1)
 			l:PushV(LM.GUI.ALIGN_CENTER, 0)
 				d.combineNormal = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_combine_normal", MOHO.Localize("/Scripts/Tool/SelectShape/Normal=Normal") .. " (<alt> " .. MOHO.Localize("/Dialogs/TimelineSettings/Auto=Auto") .. ")", true, self.COMBO_NORMAL, true)
-				d.combineNormal:SetAlternateMessage(self.COMBO_NORMAL_ALT)
+				d.combineNormal:SetAltMessage(self.COMBO_NORMAL_ALT)
 				d.combineNormal.prop = {v = 14, pro = true, tooltip = false} table.insert(d.w, d.combineNormal)
 				l:AddChild(d.combineNormal, LM.GUI.ALIGN_FILL, 0)
 				if LS_Shapes.largeButtons then l:AddChild(LM.GUI.TextList(butW + butL, 0, 0), LM.GUI.ALIGN_FILL, 0) end
 			l:Pop() --V
 			l:PushV(LM.GUI.ALIGN_CENTER, 0)
 				d.combineAdd = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_combine_add", "⊕‍ " .. MOHO.Localize("/Scripts/Tool/SelectShape/Add=Add") .. " (<alt> " .. MOHO.Localize("/Dialogs/TimelineSettings/Auto=Auto") .. ")" .. LS_Shapes.textSep.zero, true, self.COMBO_ADD, true) --" (+)"
-				d.combineAdd:SetAlternateMessage(self.COMBO_ADD_ALT)
+				d.combineAdd:SetAltMessage(self.COMBO_ADD_ALT)
 				d.combineAdd.prop = {v = 14, pro = true, tooltip = false} table.insert(d.w, d.combineAdd)
 				l:AddChild(d.combineAdd, LM.GUI.ALIGN_FILL, 0)
 				if LS_Shapes.largeButtons then l:AddChild(LM.GUI.TextList(butW + butL, 0, 0), LM.GUI.ALIGN_FILL, 0) end
 			l:Pop() --V
 			l:PushV(LM.GUI.ALIGN_CENTER, 0)
 				d.combineSubtract = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_combine_subtract", "⊖‍ " .. MOHO.Localize("/Scripts/Tool/SelectShape/Subtract=Subtract") .. " (<alt> " .. MOHO.Localize("/Dialogs/TimelineSettings/Auto=Auto") .. ")" .. LS_Shapes.textSep.zero, true, self.COMBO_SUBTRACT, true) --⊝" (-)"
-				d.combineSubtract:SetAlternateMessage(self.COMBO_SUBTRACT_ALT)
+				d.combineSubtract:SetAltMessage(self.COMBO_SUBTRACT_ALT)
 				d.combineSubtract.prop = {v = 14, pro = true, tooltip = false} table.insert(d.w, d.combineSubtract)
 				l:AddChild(d.combineSubtract, LM.GUI.ALIGN_FILL, 0)
 				if LS_Shapes.largeButtons then l:AddChild(LM.GUI.TextList(butW + butL, 0, 0), LM.GUI.ALIGN_FILL, 0) end
 			l:Pop() --V
 			l:PushV(LM.GUI.ALIGN_CENTER, 0)
 				d.combineClip = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_combine_clip", "⊗‍ " .. MOHO.Localize("/Scripts/Tool/SelectShape/Clip=Clip") .. " (<alt> " .. MOHO.Localize("/Dialogs/TimelineSettings/Auto=Auto") .. ")" .. LS_Shapes.textSep.zero, true, self.COMBO_CLIP, true) --" (×)"
-				d.combineClip:SetAlternateMessage(self.COMBO_CLIP_ALT)
+				d.combineClip:SetAltMessage(self.COMBO_CLIP_ALT)
 				d.combineClip.prop = {v = 14, pro = true, tooltip = false} table.insert(d.w, d.combineClip)
 				if MOHO.COMBO_CLIP == 4 then -- Temp constraint
 					l:AddChild(d.combineClip, LM.GUI.ALIGN_FILL, 0)
@@ -574,7 +575,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 			l:Pop() --V
 			l:PushV(LM.GUI.ALIGN_CENTER, 0)
 				d.combineIntersect = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_combine_intersect", "⊛ " .. MOHO.Localize("/Scripts/Tool/SelectShape/Intersect=Intersect") .. " (<alt> " .. MOHO.Localize("/Dialogs/TimelineSettings/Auto=Auto") .. ")" .. LS_Shapes.textSep.zero, true, self.COMBO_INTERSECT, true) --" (⁕)"
-				d.combineIntersect:SetAlternateMessage(self.COMBO_INTERSECT_ALT)
+				d.combineIntersect:SetAltMessage(self.COMBO_INTERSECT_ALT)
 				d.combineIntersect.prop = {v = 14, pro = true, tooltip = false} table.insert(d.w, d.combineIntersect)
 				l:AddChild(d.combineIntersect, LM.GUI.ALIGN_FILL, 0)
 				if LS_Shapes.largeButtons then l:AddChild(LM.GUI.TextList(butW + butL, 0, 0), LM.GUI.ALIGN_FILL, 0) end
@@ -582,7 +583,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 			l:AddPadding(0)
 
 			d.combineBlendBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_combine_blend", MOHO.Localize("/Scripts/Tool/SelectShape/Blend=Blend:"):gsub("[^%w]$", "") .. " (<alt> " .. MOHO.Localize("/Windows/Style/Reset=Reset") .. ")", true, self.COMBO_BLEND_BUT, true) --Remove any non-alphanumeric ending character
-			d.combineBlendBut:SetAlternateMessage(self.COMBO_BLEND_BUT_ALT)
+			d.combineBlendBut:SetAltMessage(self.COMBO_BLEND_BUT_ALT)
 			d.combineBlendBut.prop = {v = 14, pro = true, tooltip = false} table.insert(d.w, d.combineBlendBut)
 			l:AddChild(d.combineBlendBut, LM.GUI.ALIGN_FILL, 0)
 			l:AddPadding(-4)
@@ -595,12 +596,12 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 			if LS_Shapes.largeButtons < 1 then l:AddPadding(0) end -- -1: Off, 0: Auto, 1: On
 			l:PushV(LM.GUI.ALIGN_CENTER, 0)
 				d.topBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_sel_cluster_top", "", false, self.TOP_SHAPE, true)
-				d.topBut:SetAlternateMessage(self.TOP_SHAPE_ALT)
+				d.topBut:SetAltMessage(self.TOP_SHAPE_ALT)
 				d.topBut.prop = {v = 14, pro = true, tooltip = false} table.insert(d.w, d.topBut)
 				if LS_Shapes.largeButtons < 1 then l:AddChild(d.topBut, LM.GUI.ALIGN_FILL, 0) end
 
 				d.baseBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_sel_cluster_bottom", "", false, self.BASE_SHAPE, true)
-				d.baseBut:SetAlternateMessage(self.BASE_SHAPE_ALT)
+				d.baseBut:SetAltMessage(self.BASE_SHAPE_ALT)
 				d.baseBut.prop = {v = 14, pro = true, tooltip = false} table.insert(d.w, d.baseBut)
 				if LS_Shapes.largeButtons < 1 then l:AddChild(d.baseBut, LM.GUI.ALIGN_FILL, 0) end
 			l:Pop() --V
@@ -625,7 +626,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 			l:PushH(LM.GUI.ALIGN_FILL, 1)
 				l:AddPadding(2)
 				d.fillCheck = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_fill", MOHO.Localize("/Scripts/Tool/SelectShape/Fill=Fill:"):gsub("[^%w]$", "") .. " (<alt>" .. MOHO.Localize("/LS/Shapes/AnimateVisibility=Animate its visibility instead)"), true, self.FILL, true)
-				d.fillCheck:SetAlternateMessage(self.FILL_ALT)
+				d.fillCheck:SetAltMessage(self.FILL_ALT)
 				l:AddChild(d.fillCheck, LM.GUI.ALIGN_FILL, 0)
 				l:AddPadding(-1)
 				l:PushH(LM.GUI.ALIGN_FILL, 0)
@@ -654,7 +655,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 						l:AddChild(but, LM.GUI.ALIGN_FILL, 0)
 						if LS_Shapes.largeButtons then l:AddChild(LM.GUI.TextList(butW + butL, 0, 0), LM.GUI.ALIGN_CENTER, 0) end
 					l:Pop() --V
-					but:SetAlternateMessage(self.FILLED + (i * 2 - 1))
+					but:SetAltMessage(self.FILLED + (i * 2 - 1))
 					l:AddPadding(i < #d.createButtons and 1 or 0)
 				end
 				l:AddPadding(1)
@@ -669,7 +670,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 			l:PushH(LM.GUI.ALIGN_FILL, 1)
 				l:AddPadding(2)
 				d.lineCheck = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_line", MOHO.Localize("/Scripts/Tool/SelectShape/Stroke=Stroke:"):gsub("[^%w]$", "") .. " (<alt>" .. MOHO.Localize("/LS/Shapes/AnimateVisibility=Animate its visibility instead)"), true, self.LINE, true)
-				d.lineCheck:SetAlternateMessage(self.LINE_ALT)
+				d.lineCheck:SetAltMessage(self.LINE_ALT)
 				l:AddChild(d.lineCheck, LM.GUI.ALIGN_FILL, 0)
 				l:AddPadding(-1)
 				l:PushH(LM.GUI.ALIGN_FILL, 0)
@@ -794,7 +795,8 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 						l:AddPadding(1)
 					l:Pop() --H
 					d.applyBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_mode_apply" .. (d.large and "_lg" or ""), MOHO.Localize("/LS/Shapes/ApplyMode=Apply") , false, self.APPLY, true)
-					d.applyBut:SetAlternateMessage(self.APPLY_ALT)
+					d.applyBut:SetAltMessage(self.APPLY_ALT)
+					d.applyBut:SetCtrlMessage(self.APPLY_CTRL)
 					l:AddChild(d.applyBut, LM.GUI.ALIGN_FILL, 24) -- Left padding to avoid overlapping (along with padding above)
 				l:Pop() --V
 				--l:Indent(2)
@@ -4973,14 +4975,11 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			LS_Shapes.multiValues[LS_Shapes.multiMode][4] = self.multi4:FloatValue() -- All modes use a last percentage field ATM
 			moho:UpdateUI() -- 20240207-1945: This seems to make that confirm with enter key also work here?
 		end
-	elseif (msg == self.APPLY or msg == self.APPLY_ALT) then
-		if LS_Shapes.multiMode == 3 then -- Recolor
-			local randomize = msg == self.APPLY_ALT
+	elseif (msg == self.APPLY or msg == self.APPLY_ALT or msg == self.APPLY_CTRL) then
+		if LS_Shapes.multiMode == 3 then -- Recolor (Recoloring in a sigle step is not possible due to UI space limitations, but at least values are preserved between modes)
+			local isRandom = (msg == self.APPLY_ALT or msg == self.APPLY_CTRL)
+			local isInvert = (msg == self.APPLY_CTRL)
 			local colTable = {}
-			colTable[1] = LS_Shapes.multiValues[LS_Shapes.multiMode][1]
-			colTable[2] = LS_Shapes.multiValues[LS_Shapes.multiMode][2] * (LS_Shapes.useHsv and 100 or 1)
-			colTable[3] = LS_Shapes.multiValues[LS_Shapes.multiMode][3] * (LS_Shapes.useHsv and 100 or 1)
-			colTable[4] = LS_Shapes.multiValues[LS_Shapes.multiMode][4] * 255
 
 			for i = 0, layerSelCount - 1 do
 				local iLayer = doc:GetSelectedLayer(i)
@@ -4990,63 +4989,37 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 					if mesh ~= nil then
 						for j = mesh:CountShapes() -1, 0, -1 do
 							local jShape = mesh:Shape(j)
-							--[[20240208-0516: Doesn't work as expected, so using again the one bellow for now...
-							if randomize then
-								for k, v in ipairs(colTable) do --print(k, ", ", v)
-									if k ~= 4 and v ~= 0 then
-										if v > 0 then
-											colTable[k] = math.random(0, v)
-										else
-											colTable[k] = math.random(v, 0)
-										end
-									end
-								end
-								--print ("Random is: ", colTable[1], ", ", colTable[2], ", ", colTable[3])
-							end
-							--]]
-							if randomize then
-								if LS_Shapes.multiValues[LS_Shapes.multiMode][1] ~= 0 then
-									if LS_Shapes.multiValues[LS_Shapes.multiMode][1] > 0 then
-										colTable[1] = math.random(0, math.floor(LS_Shapes.multiValues[LS_Shapes.multiMode][1]))
-									else
-										colTable[1] = math.random(math.floor(LS_Shapes.multiValues[LS_Shapes.multiMode][1]), 0)
-									end
-								end
-								if LS_Shapes.multiValues[LS_Shapes.multiMode][2] ~= 0 then
-									if LS_Shapes.multiValues[LS_Shapes.multiMode][2] > 0 then
-										colTable[2] = math.random(0, math.floor(LS_Shapes.multiValues[LS_Shapes.multiMode][2]))
-									else
-										colTable[2] = math.random(math.floor(LS_Shapes.multiValues[LS_Shapes.multiMode][2]), 0)
-									end
-								end
-								if LS_Shapes.multiValues[LS_Shapes.multiMode][3] ~= 0 then
-									if LS_Shapes.multiValues[LS_Shapes.multiMode][3] > 0 then
-										colTable[3] = math.random(0, math.floor(LS_Shapes.multiValues[LS_Shapes.multiMode][3]))
-									else
-										colTable[3] = math.random(math.floor(LS_Shapes.multiValues[LS_Shapes.multiMode][3]), 0)
-									end
-								end --print ("Random is: ", colTable[1], ", ", colTable[2], ", ", colTable[3])
+							-- Base configuration values (standard signs)
+							local rawH = LS_Shapes.multiValues[LS_Shapes.multiMode][1]
+							local rawS = LS_Shapes.multiValues[LS_Shapes.multiMode][2] * (LS_Shapes.useHsv and 100 or 1)
+							local rawB = LS_Shapes.multiValues[LS_Shapes.multiMode][3] * (LS_Shapes.useHsv and 100 or 1)
+							local rawA = LS_Shapes.multiValues[LS_Shapes.multiMode][4] * 255
+
+							if isRandom then -- Biased random ranges respecting sign <alt> and inversion <ctrl>
+								local dirFactor = isInvert and -1 or 1 -- Flip the effective direction factor for the random range
+								local effH = rawH * dirFactor
+								local effS = rawS * dirFactor
+								local effB = rawB * dirFactor
+								local effA = rawA * dirFactor
+
+								colTable[1] = (effH > 0) and math.random(0, math.floor(effH)) or ((effH < 0) and math.random(math.floor(effH), 0) or 0)
+								colTable[2] = (effS > 0) and math.random(0, math.floor(effS)) or ((effS < 0) and math.random(math.floor(effS), 0) or 0)
+								colTable[3] = (effB > 0) and math.random(0, math.floor(effB)) or ((effB < 0) and math.random(math.floor(effB), 0) or 0)
+								colTable[4] = (effA > 0) and math.random(0, math.floor(effA)) or ((effA < 0) and math.random(math.floor(effA), 0) or 0)
+							else -- Standard deterministic application (No modifier key)
+								colTable[1] = rawH
+								colTable[2] = rawS
+								colTable[3] = rawB
+								colTable[4] = rawA
 							end
 
 							local fillColor = jShape.fMyStyle.fFillCol:GetValue(lDrawingFrame):AsColorStruct()
 							local lineColor = jShape.fMyStyle.fLineCol:GetValue(lDrawingFrame):AsColorStruct()
-							local holdFillColor, holdLineColor = fillColor, lineColor --print ("Starting color is: ", ", ", holdFillColor.r, ", ", holdFillColor.g, ", ", holdFillColor.b)
-							fillColor = LS_Shapes.useHsv and LS_Shapes:alterHSB(holdFillColor, colTable) or LS_Shapes:alterRGB(holdFillColor, colTable)
-							lineColor = LS_Shapes.useHsv and LS_Shapes:alterHSB(holdLineColor, colTable) or LS_Shapes:alterRGB(holdLineColor, colTable)
-							--Recoloring in only one step is not possible due to UI space limitations (but at least values are remembered between modes)
-							--holdFillColor = fillColor
-							--fillColor = LS_Shapes:alterHSB(holdFillColor, colTable)
-							if (jShape.fSelected) then -- Affect only current layer's selected shapes
-								if MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(1)) then --print ("Ending fillColor is: ", fillColor.r, ", ", fillColor.g, ", ", fillColor.b)
-									jShape.fMyStyle.fFillCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(fillColor, jShape.fMyStyle.fFillCol.value, MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4))))
-									jShape.fMyStyle.fFillCol:StoreValue()
-								end
-								if MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(2)) then
-									jShape.fMyStyle.fLineCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(lineColor, jShape.fMyStyle.fLineCol.value, MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4))))
-									jShape.fMyStyle.fLineCol:StoreValue()
-								end
-							elseif (not shape or layerSelCount > 1) then -- Affect all shapes along all selected layers
-								if MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(1)) then --print ("Ending fillColor is: ", fillColor.r, ", ", fillColor.g, ", ", fillColor.b)
+							fillColor = LS_Shapes.useHsv and LS_Shapes:alterHSB(fillColor, colTable) or LS_Shapes:alterRGB(fillColor, colTable)
+							lineColor = LS_Shapes.useHsv and LS_Shapes:alterHSB(lineColor, colTable) or LS_Shapes:alterRGB(lineColor, colTable)
+
+							if (jShape.fSelected or not shape or layerSelCount > 1) then
+								if MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(1)) then
 									jShape.fMyStyle.fFillCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(fillColor, jShape.fMyStyle.fFillCol.value, MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4))))
 									jShape.fMyStyle.fFillCol:StoreValue()
 								end
