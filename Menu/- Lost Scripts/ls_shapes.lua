@@ -4,8 +4,8 @@
 
 ScriptName = "LS_Shapes"
 ScriptBirth = "20220918-0248"
-ScriptBuild = "20261205-0340"
-ScriptVersion = "0.4.3"
+ScriptBuild = "20261205-2354"
+ScriptVersion = "0.4.4"
 ScriptStage = "BETA"
 ScriptTarget = "Moho® 14.5+ Pro"
 ScriptType = "Window"
@@ -923,7 +923,9 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	local tool = _G[toolName] --print(toolName, ", ", tool:Name(), ", ", tool.dragMode)
 	local toolsDisabled = moho:DisableDrawingTools()
 	local mode = LS_Shapes.mode
+	local moded = self.isNewRun or mode ~= self.mode
 	local modes = {[0] = "/Windows/Style/DefaultsForNewShapes=DEFAULTS (For new shapes)", "/Windows/Style/SHAPE=SHAPE", "/Windows/Style/STYLE=STYLE", "/LS/Shapes/GROUP=GROUP (For point groups)"}
+	local multiModed = false
 	local prevSelID = LM_SelectShape and LM_SelectShape.prevSelID or -1
 	local userGotID = (prevSelID ~= self.prevSelID and prevSelID > -1) -- Did the user click a new shape with the tool? This will be useful for better auto-mode management
 
@@ -2078,7 +2080,6 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 				LS_Shapes:DeselectGroups(mesh)
 			end
 		end
-
 		groupSelCount = LS_Shapes:CountSelectedGroups(mesh)
 
 		self.itemVisCheck:Enable(self.itemList:SelItem() > 0)
@@ -2112,10 +2113,10 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	end
 
 	if LS_Shapes.advanced then
-		local createCursor = LS_Shapes.mode < 2 and LS_Shapes.resources .. "ls_cursor_create_shape" or LS_Shapes.mode == 2 and LS_Shapes.resources .. "ls_cursor_create_style" or LS_Shapes.resources .. "ls_cursor_create_group"
+		local createCursor = mode < 2 and LS_Shapes.resources .. "ls_cursor_create_shape" or mode == 2 and LS_Shapes.resources .. "ls_cursor_create_style" or LS_Shapes.resources .. "ls_cursor_create_group"
 		for i, but in ipairs(self.createButtons) do
-			if LS_Shapes.mode ~= 3 then
-				but:Enable(((edgesSelCount > 0) and not toolsDisabled) or LS_Shapes.mode > 1)
+			if mode ~= 3 then
+				but:Enable(((edgesSelCount > 0) and not toolsDisabled) or mode > 1)
 			else
 				if i == 1 then
 					but:Enable(true)
@@ -2125,25 +2126,29 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 					but:Enable(false)
 				end
 			end
-			but:SetCursor(but:IsEnabled() and LM.GUI.Cursor(createCursor .. "_" .. i, 0, 0) or nil)
+			if moded then
+				but:SetCursor((mode < 3 or i < 3) and LM.GUI.Cursor(createCursor .. "_" .. i, 0, 0) or nil)
+			end
 		end
-		self.createButtons[1]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateFill=Create Fill") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateFillColorOverriderStyle=Create Fill Color Overrider Style") or MOHO.Localize("/LS/Shapes/CreatePointGroup=Create Point Group"))
-		self.createButtons[2]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateStroke=Create Stroke") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateStrokeColorOverriderStyle=Create Stroke Color Overrider Style") or MOHO.Localize("/LS/Shapes/UpdatePointGroup=Update Point Group"))
-		self.createButtons[3]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateBoth=Create Both") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateStyle=Create Style") or "")
+		if moded then
+			self.createButtons[1]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateFill=Create Fill") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateFillColorOverriderStyle=Create Fill Color Overrider Style") or MOHO.Localize("/LS/Shapes/CreatePointGroup=Create Point Group"))
+			self.createButtons[2]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateStroke=Create Stroke") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateStrokeColorOverriderStyle=Create Stroke Color Overrider Style") or MOHO.Localize("/LS/Shapes/UpdatePointGroup=Update Point Group"))
+			self.createButtons[3]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateBoth=Create Both") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateStyle=Create Style") or "")
+			self.brushMenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_brush_cursortip", 0, 0) or nil)
+			self.style1MenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_style_1_cursortip", 0, 0) or nil)
+			self.style2MenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_style_2_cursortip", 0, 0) or nil)
+			--self.swatchMenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_swatches_cursortip", 0, 0) or nil)
+		end
 
 		self.swapColBut:Enable(LS_Shapes.mode ~= 3)
 		self.brushBut:SetToolTip(MOHO.Localize("/Dialogs/BrushPicker/Brush=Brush") .. ": " .. (brush ~= "" and brush or MOHO.Localize("/Dialogs/BrushPicker/None=None") .. (LS_Shapes.beginnerMode and " (" .. MOHO.Localize("/LS/Shapes/PickBelow=Pick Below") .. ")" or "")))
-		self.brushMenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_brush_cursortip", 0, 0) or nil)
 		self.swatchMenuPopup:Enable(LS_Shapes.mode < 3)
-		self.style1MenuPopup:Enable(not styleIsEdit and LS_Shapes.mode ~= 3) self.style1MenuPopup:Redraw()
+		self.style1MenuPopup:Enable(not styleIsEdit and LS_Shapes.mode ~= 3); self.style1MenuPopup:Redraw()
 		self.style1MenuPopup:SetToolTip(MOHO.Localize("/Windows/Style/Style1=Style 1") .. (style1Name ~= "" and ": " .. style1Name or "") .. (LS_Shapes.beginnerMode and " (" .. MOHO.Localize("/LS/Shapes/AppliesAbove=Applies Above") .. ")" or ""))
-		self.style1MenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_style_1_cursortip", 0, 0) or nil)
 		self.swapBut:Enable(LS_Shapes.mode < 3 and not styleIsEdit and style1UUID ~= style2UUID)
-		self.style2MenuPopup:Enable(not styleIsEdit and LS_Shapes.mode ~= 3) self.style2MenuPopup:Redraw()
+		self.style2MenuPopup:Enable(not styleIsEdit and LS_Shapes.mode ~= 3); self.style2MenuPopup:Redraw()
 		self.style2MenuPopup:SetToolTip(MOHO.Localize("/Windows/Style/Style2=Style 2") .. (style2Name ~= "" and ": " .. style2Name or "") .. (LS_Shapes.beginnerMode and " (" .. MOHO.Localize("/LS/Shapes/AppliesBellow=Applies Bellow") .. ")" or ""))
-		self.style2MenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_style_2_cursortip", 0, 0) or nil)
 		self.swatchMenuPopup:SetToolTip(MOHO.Localize("/Windows/Style/Swatches=Swatches") .. ": " .. self.swatchMenu:FirstCheckedLabel():gsub("^%s+", ""))
-		--self.swatchMenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_swatches_cursortip", 0, 0) or nil)
 
 		if (tool ~= nil) then
 			if toolName:find("SelectShape") then
@@ -2193,6 +2198,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 				end
 			end
 		end
+		multiModed = self.isNewRun or LS_Shapes.multiMode ~= self.multiModeLast -- Getting it here ensures its actual value
 		--LS_Shapes.multiMode -> 0: Fill, 1: Stroke, 2: FX, 3: Recolor -- SEC. M. MENU
 		--LS_Shapes.multiMode = (LS_Shapes.multiMode > 1 and shape and shape:HasPositionDependentStyles()) and 0 or LS_Shapes.multiMode
 		self.multiMenuPopup:Enable(LS_Shapes.mode < 3)
@@ -2229,8 +2235,6 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		end
 
 		self.hsvBut:SetValue(LS_Shapes.useHsv)
-		self.multi3:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_b", 0, 0))
-		self.multi4:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_a", 0, 0))
 		if LS_Shapes.multiMode < 2 then -- Fill/Stroke
 			local col = (LS_Shapes.multiMode == 0) and self.fillCol:Value() or self.lineCol:Value()
 			local hsv = LM.ColorOps:Rgb2Hsv(col)
@@ -2242,95 +2246,104 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			local vToShow = hsv.v / 255; vToShow = math.floor(vToShow * 100 + 0.5) / 100
 			local aToShow = hsv.a / 255
 			self._lastHue, self._lastSat = hToShow, sToShow
+			if multiModed or LS_Shapes.useHsv ~= self.useHsv then
+				self.multi1:SetPercentageMode(false)
+				self.multi1:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_DEGREES or LM.GUI.UNIT_NONE)
+				self.multi1:SetWheelInc(2)
+				self.multi1:SetWheelInteger(true)
+				self.multi1:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_h" or "ls_cursor_set_r"), 0, 0))
 
-			self.multi1:SetPercentageMode(false)
-			self.multi1:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_DEGREES or LM.GUI.UNIT_NONE)
-			self.multi1:SetWheelInc(2)
-			self.multi1:SetWheelInteger(true)
-			self.multi1:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_h" or "ls_cursor_set_r"), 0, 0))
+				self.multi2:SetPercentageMode(LS_Shapes.useHsv)
+				self.multi2:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
+				self.multi2:SetMaxDecimalPlaces(0)
+				self.multi2:SetWheelInc(2)
+				self.multi2:SetWheelInteger(not LS_Shapes.useHsv)
+				self.multi2:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_s" or "ls_cursor_set_g"), 0, 0))
+
+				self.multi3:SetPercentageMode(LS_Shapes.useHsv)
+				self.multi3:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
+				self.multi3:SetMaxDecimalPlaces(0)
+				self.multi3:SetWheelInc(2)
+				self.multi3:SetWheelInteger(not LS_Shapes.useHsv)
+				self.multi3:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_b", 0, 0))
+
+				self.multi4:SetPercentageMode(true)
+				self.multi4:SetUnits(LM.GUI.UNIT_PERCENT)
+				self.multi4:SetMaxDecimalPlaces(1)
+				self.multi4:SetWheelInc(2)
+				self.multi4:SetWheelInteger(false)
+				self.multi4:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_a", 0, 0))
+			end
 			self.multi1:SetValue(LS_Shapes.useHsv and hToShow or col.r)
-
-			self.multi2:SetPercentageMode(LS_Shapes.useHsv)
-			self.multi2:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
-			self.multi2:SetMaxDecimalPlaces(0)
-			self.multi2:SetWheelInc(2)
-			self.multi2:SetWheelInteger(not LS_Shapes.useHsv)
-			self.multi2:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_s" or "ls_cursor_set_g"), 0, 0))
 			self.multi2:SetValue(LS_Shapes.useHsv and sToShow or col.g)
-
-			self.multi3:SetPercentageMode(LS_Shapes.useHsv)
-			self.multi3:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
-			self.multi3:SetMaxDecimalPlaces(0)
-			self.multi3:SetWheelInc(2)
-			self.multi3:SetWheelInteger(not LS_Shapes.useHsv)
 			self.multi3:SetValue(LS_Shapes.useHsv and vToShow or col.b)
-
-			self.multi4:SetPercentageMode(true)
-			self.multi4:SetUnits(LM.GUI.UNIT_PERCENT)
-			self.multi4:SetMaxDecimalPlaces(1)
-			self.multi4:SetWheelInc(2)
-			self.multi4:SetWheelInteger(false)
 			self.multi4:SetValue(LS_Shapes.useHsv and aToShow or col.a / 255)
 
 		elseif LS_Shapes.multiMode == 3 then -- Recolor
-			self.multi1:SetPercentageMode(false)
-			self.multi1:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_DEGREES or LM.GUI.UNIT_NONE)
-			self.multi1:SetWheelInc(2)
-			self.multi1:SetWheelInteger(true)
-			self.multi1:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_h" or "ls_cursor_set_r"), 0, 0))
+			if multiModed or LS_Shapes.useHsv ~= self.useHsv then
+				self.multi1:SetPercentageMode(false)
+				self.multi1:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_DEGREES or LM.GUI.UNIT_NONE)
+				self.multi1:SetWheelInc(2)
+				self.multi1:SetWheelInteger(true)
+				self.multi1:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_h" or "ls_cursor_set_r"), 0, 0))
+
+				self.multi2:SetPercentageMode(LS_Shapes.useHsv)
+				self.multi2:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
+				self.multi2:SetMaxDecimalPlaces(0)
+				self.multi2:SetWheelInc(0.2)
+				self.multi2:SetWheelInteger(not LS_Shapes.useHsv)
+				self.multi2:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_s" or "ls_cursor_set_g"), 0, 0))
+
+				self.multi3:SetPercentageMode(LS_Shapes.useHsv)
+				self.multi3:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
+				self.multi3:SetMaxDecimalPlaces(0)
+				self.multi3:SetWheelInc(0.2)
+				self.multi3:SetWheelInteger(not LS_Shapes.useHsv)
+				self.multi3:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_b", 0, 0))
+
+				self.multi4:SetPercentageMode(true)
+				self.multi4:SetUnits(LM.GUI.UNIT_PERCENT)
+				self.multi4:SetMaxDecimalPlaces(1)
+				self.multi4:SetWheelInc(2)
+				self.multi4:SetWheelInteger(false)
+				self.multi4:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_a", 0, 0))
+			end
 			self.multi1:SetValue(LS_Shapes.multiValues[LS_Shapes.multiMode][1])
-
-			self.multi2:SetPercentageMode(LS_Shapes.useHsv)
-			self.multi2:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
-			self.multi2:SetMaxDecimalPlaces(0)
-			self.multi2:SetWheelInc(0.2)
-			self.multi2:SetWheelInteger(not LS_Shapes.useHsv)
-			self.multi2:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_s" or "ls_cursor_set_g"), 0, 0))
 			self.multi2:SetValue(LS_Shapes.multiValues[LS_Shapes.multiMode][2])
-
-			self.multi3:SetPercentageMode(LS_Shapes.useHsv)
-			self.multi3:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
-			self.multi3:SetMaxDecimalPlaces(0)
-			self.multi3:SetWheelInc(0.2)
-			self.multi3:SetWheelInteger(not LS_Shapes.useHsv)
 			self.multi3:SetValue(LS_Shapes.multiValues[LS_Shapes.multiMode][3])
-
-			self.multi4:SetPercentageMode(true)
-			self.multi4:SetUnits(LM.GUI.UNIT_PERCENT)
-			self.multi4:SetMaxDecimalPlaces(1)
-			self.multi4:SetWheelInc(2)
-			self.multi4:SetWheelInteger(false)
 			self.multi4:SetValue(LS_Shapes.multiValues[LS_Shapes.multiMode][4])
 
 		elseif LS_Shapes.multiMode == 2 then -- FX Transform
-			self.multi1:SetPercentageMode(false)
-			self.multi1:SetUnits(LM.GUI.UNIT_NONE)
-			self.multi1:SetMaxDecimalPlaces(2)
-			self.multi1:SetWheelInc(0.01)
-			self.multi1:SetWheelInteger(false)
-			self.multi1:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_x", 0, 0))
+			if multiModed or LS_Shapes.useHsv ~= self.useHsv then
+				self.multi1:SetPercentageMode(false)
+				self.multi1:SetUnits(LM.GUI.UNIT_NONE)
+				self.multi1:SetMaxDecimalPlaces(2)
+				self.multi1:SetWheelInc(0.01)
+				self.multi1:SetWheelInteger(false)
+				self.multi1:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_x", 0, 0))
+
+				self.multi2:SetPercentageMode(false)
+				self.multi2:SetUnits(LM.GUI.UNIT_NONE)
+				self.multi2:SetMaxDecimalPlaces(2)
+				self.multi2:SetWheelInc(0.01)
+				self.multi2:SetWheelInteger(false)
+				self.multi2:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_y", 0, 0))
+
+				self.multi3:SetPercentageMode(false)
+				self.multi3:SetUnits(LM.GUI.UNIT_DEGREES)
+				self.multi3:SetMaxDecimalPlaces(1)
+				self.multi3:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_r", 0, 0))
+
+				self.multi4:SetPercentageMode(true)
+				self.multi4:SetUnits(LM.GUI.UNIT_PERCENT)
+				self.multi4:SetMaxDecimalPlaces(1)
+				self.multi4:SetWheelInc(0.05)
+				self.multi4:SetWheelInteger(false)
+				self.multi4:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_s", 0, 0))
+			end
 			self.multi1:SetValue(shapeFxOffset and shapeFxOffset.value.x or 0)
-
-			self.multi2:SetPercentageMode(false)
-			self.multi2:SetUnits(LM.GUI.UNIT_NONE)
-			self.multi2:SetMaxDecimalPlaces(2)
-			self.multi2:SetWheelInc(0.01)
-			self.multi2:SetWheelInteger(false)
-			self.multi2:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_y", 0, 0))
 			self.multi2:SetValue(shapeFxOffset and shapeFxOffset.value.y or 0)
-
-			self.multi3:SetPercentageMode(false)
-			self.multi3:SetUnits(LM.GUI.UNIT_DEGREES)
-			self.multi3:SetMaxDecimalPlaces(1)
-			self.multi3:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_r", 0, 0))
 			self.multi3:SetValue(shapeFxRotation and math.deg(shapeFxRotation.value) or 0)
-
-			self.multi4:SetPercentageMode(true)
-			self.multi4:SetUnits(LM.GUI.UNIT_PERCENT)
-			self.multi4:SetMaxDecimalPlaces(1)
-			self.multi4:SetWheelInc(0.05)
-			self.multi4:SetWheelInteger(false)
-			self.multi4:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_s", 0, 0))
 			self.multi4:SetValue(shapeFxScale and shapeFxScale.value or 1)
 		end
 		self.applyBut:Enable(LS_Shapes.multiMode > 2)
@@ -2361,17 +2374,19 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			self.lineWidth:SetToolTip(LS_Shapes.beginnerMode and MOHO.Localize("/Dialogs/InsertText/BalloonWidth=Stroke Width") or "")
 		end
 	end
-	
-	for k, v in ipairs(self.w) do --print(tostring(k), ", ", tostring(v), ", ", type(v))
-		if type(v) == "userdata" and not pro then
-			if tostring(v):find("Button") then
-				v:SetValue(false)
-			elseif tostring(v):find("TextControl") then
-				v:SetValue("0")
+
+	if self.isNewRun and not pro then
+		for k, v in ipairs(self.w) do --print(tostring(k), ", ", tostring(v), ", ", type(v))
+			if type(v) == "userdata" and not pro then
+				if tostring(v):find("Button") then
+					v:SetValue(false)
+				elseif tostring(v):find("TextControl") then
+					v:SetValue("0")
+				end
+				v:Enable(v.pro and v.pro == pro or false)
+				v:SetToolTip(MOHO.Localize("/Application/Exporter/MohoExporterIsAProLevelFeatureOnly=The Moho Exporter is a Pro level feature. You must upgrade to gain access to this feature."):match("(Pro[^%w].*)"))
+				v:SetCursor(LM.GUI.Cursor("ScriptResources/disabled_cursor", 0, 0))
 			end
-			v:Enable(v.pro and v.pro == pro or false)
-			v:SetToolTip(MOHO.Localize("/Application/Exporter/MohoExporterIsAProLevelFeatureOnly=The Moho Exporter is a Pro level feature. You must upgrade to gain access to this feature."):match("(Pro[^%w].*)"))
-			v:SetCursor(LM.GUI.Cursor("ScriptResources/disabled_cursor", 0, 0))
 		end
 	end
 	LS_Shapes:Log("1.7") --LS_Shapes:LogTime(1.7) -- SEC. OLDSTATE
@@ -2411,6 +2426,8 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	self.change = nil
 	self.toolName = (doc ~= nil and doc:Name() ~= "-") and moho:CurrentTool() or ""
 	self.mode = LS_Shapes.mode
+	self.multiModeLast = LS_Shapes.multiMode
+	self.useHsv = LS_Shapes.useHsv
 	self.beginnerOn = LS_Shapes.beginnerMode
 	self.style = moho:CurrentEditStyle()
 	self.styleSel = doc and doc:StyleByID(styleSelID) or style
