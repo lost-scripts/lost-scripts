@@ -4,7 +4,7 @@
 
 ScriptName = "LS_Shapes"
 ScriptBirth = "20220918-0248"
-ScriptBuild = "20261129-1848"
+ScriptBuild = "20261205-0340"
 ScriptVersion = "0.4.3"
 ScriptStage = "BETA"
 ScriptTarget = "Moho® 14.5+ Pro"
@@ -530,7 +530,6 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				d.itemList:SetAllowsMultipleSelection(true)
 				d.itemList:SetDrawsPrimarySelection(true)
 				d.itemList:AddItem((" "):rep(14) .. MOHO.Localize("/Windows/Style/None=<None>"), false)
-				d.itemList:ScrollItemIntoView(d.shapeID or 0, false) -- 20261120-0252 (TODO): d.shapeID??
 				l:AddChild(d.itemList, LM.GUI.ALIGN_FILL)
 			l:Pop() --H
 		l:Pop() --H
@@ -911,7 +910,7 @@ end
 
 function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(moho) .. "): ", " 🕗: " .. os.clock()) -- SEC: UP(D)
 	--local caller = debug.getinfo(5) and debug.getinfo(5).name or "NULL" --0: getinfo, 1: Update, 2: func, 3: NULL/NULL, 4: NULL/UpdateUI, 5: NULL/NULL
-	local l = self.GetLayout and self:GetLayout() or nil --20231223-2350: Extra-checking is for avoiding crashes upon auto-opening
+	local l = self.GetLayout and self:GetLayout() or nil --20231223-2350: Extra-checking is for avoiding crashes upon auto-opening (20261204: Ruled out any possible connection to the UI freezing issue)
 	local helper = MOHO.ScriptInterfaceHelper:new_local()
 	local moho = helper:MohoObject()
 	local pro = MOHO.IsMohoPro()
@@ -1024,7 +1023,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	local groupPtCount = group and math.floor(group:CountPoints()) or nil
 
 	if self.menu1:CountItems() < 1 then -- Build/Rebuild Main Menu
-		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/SyncWithStyleWindow=Sync With Style Window"), 0, self.MAINMENU)
+		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/ForceStyleWindowSync=Force Style Window Sync"), 0, self.MAINMENU)
 		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/IgnoreNonRegularVectorLayers=Ignore Non-Regular Vectors"), 0, self.MAINMENU + 1)
 		--self.menu1:AddItem(MOHO.Localize("/LS/Shapes/AsleepWhileUsingDrawingTools=Asleep While Using Drawing Tools"), 0, self.MAINMENU + 2) -- & Click To Awake? -- TBC
 		self.menu1:AddItem("", 0, 0)
@@ -2335,7 +2334,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			self.multi4:SetValue(shapeFxScale and shapeFxScale.value or 1)
 		end
 		self.applyBut:Enable(LS_Shapes.multiMode > 2)
-		self.applyBut:SetToolTip(LS_Shapes.multiMode < 2 and MOHO.Localize("") or MOHO.Localize("/LS/Shapes/ApplyMode=Apply") .. " (<alt> " .. MOHO.Localize("/LS/Shapes/Randomized=Randomized") .. ")")
+		self.applyBut:SetToolTip(LS_Shapes.multiMode < 2 and "" or MOHO.Localize("/LS/Shapes/ApplyMode=Apply") .. " (<alt> " .. MOHO.Localize("/LS/Shapes/Randomized=Randomized") .. ")")
 
 		if LS_Shapes.swatch ~= -1 and self.swatchSlider then
 			if LS_Shapes.swatch ~= self.swatch then
@@ -2450,6 +2449,47 @@ function LS_ShapesDialog:OnOK() --print("LS_ShapesDialog:OnOK(): ", " 🕗: " ..
 	end
 	helper:delete()
 end
+
+---Helper to update the viewport and UI easily and according the actual needs.
+---@param moho userdata The current ScriptInterface object
+---@param redraw boolean|nil Optional flag to trigger viewport redraw
+---@param extended boolean|nil Omissible flag, true for full global update (moho:UpdateUI), false/nil for partial update
+---@vararg string|nil Optional tool name/s to can choose which toolbars should be updated and which should not (defaults to any)
+---@usage self:Updater(moho, true) -> Redraw + Partial update (active tool)
+---@usage self:Updater(moho, true, true) -> Redraw + Full update
+---@usage self:Updater(moho, true, "LM_SelectShape") -> Redraw + Partial update (specific active tool)
+---@usage self:Updater(moho, true, false, "LM_SelectShape", "LS_Another") -> Redraw + Partial update (active tool from among those specified)
+function LS_ShapesDialog:Updater(moho, redraw, extended, ...) -- Update helper with multi-tool varargs support
+	local doc, tools = moho and moho.document or nil, { ... }
+
+	if type(extended) == "string" then -- Omitted boolean, 3rd arg is the first tool
+		table.insert(tools, 1, extended)
+		extended = false
+	end
+
+	if redraw and doc then -- Optional viewport update
+		MOHO.Redraw()
+	end
+
+	if extended and doc then -- Full Moho UI update: windows, dialogs, and toolbar
+		moho:UpdateUI() --moho:SetCurFrame(frame, true) -- Possible alternative? (Not even necessary to go to frame 0 first)
+	else -- Partial update: dialog and any active or specified tool (if any)
+		local curTool = moho and doc and moho:CurrentTool() or ""
+		self:Update() -- Caller's dialog UI update
+
+		if #tools == 0 and doc then -- Update currently active tool whatever it may be
+			if curTool ~= "" and _G[curTool] and _G[curTool].UpdateWidgets then
+				_G[curTool]:UpdateWidgets(moho)
+			end
+		elseif doc then -- Update the toolbar of the specified tool/s that is currently active
+			for _, tool in ipairs(tools) do
+				if type(tool) == "string" and tool == curTool and _G[tool] and _G[tool].UpdateWidgets then
+					_G[tool]:UpdateWidgets(moho)
+				end
+			end
+		end
+	end
+end -- Usage: self:Updater(moho, true) -> Redraw + Partial update (active tool); self:Updater(moho, true, true) -> Redraw + Full update; self:Updater(moho, true, "LM_SelectShape") -> Redraw + Partial update (specific active tool); self:Updater(moho, true, false, "LM_SelectShape", "LM_TransformPoints") -> Redraw + Partial update (explicit false + active specified tool)
 
 function LS_ShapesDialog_Update(moho) --print("LS_ShapesDialog_Update(" .. tostring(moho) .."): ", " 🕗: " .. os.clock())
 	--[[20240121-2342: TODO, continue investigating why this moho object is not what one could expect...
@@ -5034,6 +5074,13 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			end
 			MOHO.Redraw()
 			moho:UpdateUI()
+			--[[20261204-1930 (TODO): Possible UI update optimization at the cost of an unsynced Style window? But we have the "Force Style Window Sync"
+			if toolName and toolName == "LM_SelectShape" and _G[toolName].UpdateWidgets then
+				_G[toolName]:UpdateWidgets(moho)
+			end
+			self:Update()
+			--]]
+			--self:Updater(moho, true, true) -- Future safe example of full viewport/UI update call using the new helper infrastructure
 		end
 	elseif (msg == self.SWATCHSLIDER) then --print(self.swatchSlider:Value())
 		local layer, mesh
@@ -6774,12 +6821,6 @@ function LS_Shapes:GetGroupPoints(mesh, groupIndex) --(M_Mesh, int) tbl
 	end
 	return ids
 end
-
-	--offset = offset or 1
-	--local targetIdx = (dir < -1 and 0) or (dir > 1 and mesh:CountGroups() - 1) or idx + dir
-	--if targetIdx < 0 or targetIdx >= mesh:CountGroups() then
-		--return nil
-	--end
 
 function LS_Shapes:MoveGroup(mesh, idx, dir, offset) --(M_Mesh, int, int[-1:🔼,-2:⏫,1:🔽,2:⏬], int) int
 	offset = offset or 1
