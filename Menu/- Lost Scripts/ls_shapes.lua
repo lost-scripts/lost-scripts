@@ -5260,10 +5260,17 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			elseif (msg == self.MULTIMENU + 7) then -- Invert Color
 				local col = LM.rgb_color:new_local()
 				if LS_Shapes.multiMode == 0 or LS_Shapes.multiMode == 1 then -- 20240207-1825: It should work individally, accordingly to selected shapes!
-					col.r = LM.Clamp(self.multi1:IntValue(), 0, 255) self.multi1:SetValue(col.r)
-					col.g = LM.Clamp(self.multi2:IntValue(), 0, 255) self.multi2:SetValue(col.g)
-					col.b = LM.Clamp(self.multi3:IntValue(), 0, 255) self.multi3:SetValue(col.b)
-					col = LM.ColorOps:InvertColor(col.r, col.g, col.b)
+					if LS_Shapes.useHsv then
+						local h, s, v = self.multi1:FloatValue() / 360 * 255, self.multi2:FloatValue() * 255, self.multi3:FloatValue() * 255
+						local hsv = LM.ColorOps:HsvColor(h, s, v)
+						local rgb = LM.ColorOps:Hsv2Rgb(hsv)
+						col = LM.ColorOps:InvertColor(rgb.r, rgb.g, rgb.b)
+					else
+						col.r = LM.Clamp(self.multi1:IntValue(), 0, 255); --self.multi1:SetValue(col.r)
+						col.g = LM.Clamp(self.multi2:IntValue(), 0, 255); --self.multi2:SetValue(col.g)
+						col.b = LM.Clamp(self.multi3:IntValue(), 0, 255); --self.multi3:SetValue(col.b)
+						col = LM.ColorOps:InvertColor(col.r, col.g, col.b)
+					end
 					col.a = LM.Clamp(self.multi4:FloatValue() * 255, 0, 255) self.multi4:SetValue(col.a / 255) --col.a = LM.Clamp(self.multi4:IntValue() / 100 * 255, 0, 255) self.multi4:SetValue(col.a / 255 * 100) --> Non-PercentageMode version
 
 					if LS_Shapes.multiMode == 0 then
@@ -5274,7 +5281,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 						self:HandleMessage(self.LINECOLOR)
 					end
 				end
-			elseif (msg == self.MULTIMENU + 8) then -- Multiply Color
+			elseif (msg == self.MULTIMENU + 8) then -- Multiply Colors
 				local fillCol, lineCol, fac, col = self.fillCol:Value(), self.lineCol:Value()
 				if LS_Shapes.multiMode == 0 or LS_Shapes.multiMode == 1 then
 					if LS_Shapes.multiMode == 0 then
