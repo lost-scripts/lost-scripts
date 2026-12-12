@@ -4,7 +4,7 @@
 
 ScriptName = "LS_Shapes"
 ScriptBirth = "20220918-0248"
-ScriptBuild = "20261211-0300"
+ScriptBuild = "20261212-0028"
 ScriptVersion = "0.4.4"
 ScriptStage = "BETA"
 ScriptTarget = "Moho® 14.5+ Pro"
@@ -59,7 +59,7 @@ function LS_Shapes:LoadPrefs(prefs) --print("LS_Shapes:LoadPrefs(" .. tostring(p
 	self.advanced = prefs:GetBool("LS_Shapes.advanced", true)
 	self.largeButtons = prefs:GetInt("LS_Shapes.largeButtons", 0)
 	self.largePalette = prefs:GetBool("LS_Shapes.largePalette", false)
-	self.showPreview = prefs:GetBool("LS_Shapes.showPreview", false)
+	self.showPreview = prefs:GetBool("LS_Shapes.showPreview", true)
 	self.showInfobar = prefs:GetBool("LS_Shapes.showInfobar", true)
 	self.swatch = prefs:GetInt("LS_Shapes.swatch", -1)
 	self.swatchDoc = prefs:GetInt("LS_Shapes.swatchDoc", 1)
@@ -136,7 +136,7 @@ function LS_Shapes:ResetPrefs()
 	LS_Shapes.advanced = true
 	LS_Shapes.largeButtons = 0 -- -1: Off, 0: Auto, 1: On
 	LS_Shapes.largePalette = false -- 0: Max, 1: Full, 2: Half, 3: Third?
-	LS_Shapes.showPreview = false
+	LS_Shapes.showPreview = true
 	LS_Shapes.showInfobar = true
 	LS_Shapes.swatch = -1
 	LS_Shapes.swatchDoc = 1
@@ -997,6 +997,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	local style1ID, style2ID = LS_Shapes:StyleID(doc, style1), LS_Shapes:StyleID(doc, style2)
 	local styleUUIDToShow = styleIsEdit and styleUUID or (styleSelID > - 1 and styleSelUUID or styleUUID)
 	local styleTable = {}
+	local fillCol, lineCol = moho:NewShapeFillColor(), moho:NewShapeLineColor()
 	local brush = doc and style and tostring(style.fBrushName:Buffer():gsub("%.[^.]+$", "")) or ""
 	LS_Shapes:Log("START", moho) --LS_Shapes:LogTime(true)
 
@@ -1219,6 +1220,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			--d.brushMenu:InsertItem(3, MOHO.Localize("/Windows/Style/None=<None>"), 0, self.SELECTBRUSH + 2)
 		end
 
+		self.swapColBut:Enable(LS_Shapes.mode ~= 3 and not LM.ColorOps:SameColor(fillCol, lineCol))
 		self.brushMenu:UncheckAll()
 		self.brushMenu:SetCheckedLabel(brush, true)
 		self.brushMenu:SetChecked(self.SELECTBRUSH, MOHO.hasbit(LS_Shapes.brushDirectory, 1))
@@ -1552,7 +1554,6 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		if LS_Shapes.advanced then
 			self.fillCheck:Enable(false)
 			self.fillCol:Enable(false)
-			self.swapColBut:Enable(false)
 			self.lineCheck:Enable(false)
 			self.lineCol:Enable(false)
 			self.lineWidth:Enable(false)
@@ -2180,7 +2181,6 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			self.style2MenuPopup:SetCursor(LS_Shapes.beginnerMode and LS_Shapes.style2Cursor or nil)
 		end
 
-		self.swapColBut:Enable(LS_Shapes.mode ~= 3)
 		self.brushBut:SetToolTip(MOHO.Localize("/Dialogs/BrushPicker/Brush=Brush") .. ": " .. (brush ~= "" and brush or MOHO.Localize("/Dialogs/BrushPicker/None=None") .. (LS_Shapes.beginnerMode and " (" .. MOHO.Localize("/LS/Shapes/PickBelow=Pick Below") .. ")" or "")))
 		self.swatchMenuPopup:Enable(LS_Shapes.mode < 3)
 		self.style1MenuPopup:Enable(not styleIsEdit and LS_Shapes.mode ~= 3); self.style1MenuPopup:Redraw()
@@ -3989,6 +3989,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 				elseif LS_Shapes.mode == 3 then
 					LS_Shapes.pointBasedSel3 = false
 				end
+				moho:Click()
 			else
 				if LS_Shapes.mode < 2 then
 					LS_Shapes.pointBasedSel = true
@@ -4523,7 +4524,8 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			local outB = LM.Clamp(bPct + effectiveDB, 0, 100) / 100 * 255
 
 			local lineHsv = LM.ColorOps:HsvColor(outH, outS, outB, fillRgb.a)
-			lineRgb = LM.ColorOps:Hsv2Rgb(lineHsv)
+			lineRgb = isExactMatch and fillRgb or LM.ColorOps:Hsv2Rgb(lineHsv) -- Avoid HSV round-trip drift when offsets are zero (exact matches)
+
 			self.lineCol:SetValue(lineRgb)
 			self._notUndo = true
 			self:HandleMessage(self.LINECOLOR)
@@ -4582,6 +4584,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			end
 		end
 		if LS_Shapes.autoInk and LS_Shapes.useHsv then
+			--moho:Click() -- Maybe too annoying?
 			self:HandleMessage(self.LINECOLOR_BEGIN)
 		end
 		self:HandleMessage(self.FILLCOLOR)
@@ -4644,9 +4647,13 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 
 			LS_Shapes.autoInk = state -- Return autoInk to its actual/previous state
 			self.autoInkBut:SetValue(LS_Shapes.autoInk) -- Ensure button state remains the same after clicked in this case! 
+			self:Update() -- Ensure Swap! button gets refreshed
 		elseif (msg == self.AUTOINK_SHIFT) then -- Toggle persistent autoInk state
 			LS_Shapes.autoInk = self.autoInkBut:Value()
 			self.autoInkBut:SetValue(LS_Shapes.autoInk)
+			if (self.autoInkBut:Value() == true) then
+				moho:Click()
+			end
 		elseif (msg == self.AUTOINK_CTRL) then -- Juts capture relative S/B offsets from current fill & line swatches (or Style?)
 			local fillRgb, lineRgb = self.fillCol:Value(), self.lineCol:Value()
 
@@ -5712,7 +5719,7 @@ function LS_Shapes.h:new() -- SEC: NEW(H)
 	width = (d.i1_1:Width() * 2) + d.helpImgBut:Width() + 4
 	l:PushH(LM.GUI.ALIGN_FILL)
 		d.t1i = LM.GUI.DynamicText("ℹ ", 0)
-		d.t1i:SetToolTip("Help according to: " .. "v0.4.3")
+		d.t1i:SetToolTip("Help according to: " .. "v0.4.5")
 		d.t1i:SetCursor(LS_Shapes.helpCursor)
 		l:AddChild(d.t1i, LM.GUI.ALIGN_LEFT, 0)
 		l:AddPadding(-17)
@@ -5783,7 +5790,7 @@ function LS_Shapes.h:HandleMessage(what) -- SEC. HM(H)
 	elseif (what == self.DLOG_UPDATE +  9) then
 		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_9=1.9 - Make the window as taller as possible (accordingly to current viewport height)."))
 	elseif (what == self.DLOG_UPDATE + 10) then
-		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_10=1.10 - Whether or not to show the selected item little preview (disabled by default to help to determine if it has something to do with the rare UI freezing issue)."))
+		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_10=1.10 - Whether to show a small dynamic preview of the currently selected item (handy for quickly identifying poorly named shapes, styles, or even certain kinds of point groups)."))
 	elseif (what == self.DLOG_UPDATE + 11) then
 		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_11=1.11 - Provides some info about selected item/s, but uncheck it should you want to save some vertical space."))
 	--------
