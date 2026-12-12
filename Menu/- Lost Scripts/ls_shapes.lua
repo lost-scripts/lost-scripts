@@ -4,7 +4,7 @@
 
 ScriptName = "LS_Shapes"
 ScriptBirth = "20220918-0248"
-ScriptBuild = "20261212-0028"
+ScriptBuild = "20261212-2002"
 ScriptVersion = "0.4.4"
 ScriptStage = "BETA"
 ScriptTarget = "Moho® 14.5+ Pro"
@@ -2509,7 +2509,7 @@ function LS_ShapesDialog:OnOK() --print("LS_ShapesDialog:OnOK(): ", " 🕗: " ..
 	helper:delete()
 end
 
----Helper to update the viewport and UI easily and according the actual needs.
+---Helper with multi-tool varargs support to update the viewport and UI easily and according the actual needs.
 ---@param moho userdata The current ScriptInterface object
 ---@param redraw boolean|nil Optional flag to trigger viewport redraw
 ---@param extended boolean|nil Omissible flag, true for full global update (moho:UpdateUI), false/nil for partial update
@@ -2518,7 +2518,7 @@ end
 ---@usage self:Updater(moho, true, true) -> Redraw + Full update
 ---@usage self:Updater(moho, true, "LM_SelectShape") -> Redraw + Partial update (specific active tool)
 ---@usage self:Updater(moho, true, false, "LM_SelectShape", "LS_Another") -> Redraw + Partial update (active tool from among those specified)
-function LS_ShapesDialog:Updater(moho, redraw, extended, ...) -- Update helper with multi-tool varargs support
+function LS_ShapesDialog:Updater(moho, redraw, extended, ...)
 	local doc, tools = moho and moho.document or nil, { ... }
 
 	if type(extended) == "string" then -- Omitted boolean, 3rd arg is the first tool
@@ -4492,40 +4492,8 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 		end
 
 		local fillRgb, lineRgb = self.fillCol:Value(), nil
-
 		if LS_Shapes.autoInk and LS_Shapes.useHsv then -- Calculate HSB Auto-Inking once per FILLCOLOR event
-			local dH, dS, dB = 0, LS_Shapes.autoInkS, LS_Shapes.autoInkB
-			local baseHueShift = 8
-			local darkThreshold = 25
-
-			-- Convert current fill RGB to HSB (0..255 Moho HSV space)
-			local fillHsv = LM.ColorOps:Rgb2Hsv(fillRgb)
-			local hDeg = (fillHsv.h / 255) * 360
-			local sPct = (fillHsv.s / 255) * 100
-			local bPct = (fillHsv.v / 255) * 100
-
-			-- Progressive hue auto-shift based on fill hue (0..360) and brightness (0..100) if rule is NOT an exact match
-			local isExactMatch = (math.abs(dS) < 0.001) and (math.abs(dB) < 0.001)
-			if not isExactMatch then 
-				local dirHue = (hDeg >= 150 and hDeg <= 330) and 1 or -1 -- Cool vs. warm bias
-				local brightFactor = LM.Clamp(1 - (bPct / 100) * 0.6, 0.4, 1.0) -- Softer on bright fills
-				dH = dirHue * baseHueShift * brightFactor
-			end
-
-			-- If fill is very dark and dB would darken even further, flip dB sign to lighten
-			local effectiveDB = dB
-			if (bPct < darkThreshold) and (dB < 0) then
-				effectiveDB = -dB -- Lighten stroke when fill is dark and rule would darken
-			end
-
-			local finalHDeg = (hDeg + dH) % 360
-			local outH = (finalHDeg / 360) * 255
-			local outS = LM.Clamp(sPct + dS, 0, 100) / 100 * 255
-			local outB = LM.Clamp(bPct + effectiveDB, 0, 100) / 100 * 255
-
-			local lineHsv = LM.ColorOps:HsvColor(outH, outS, outB, fillRgb.a)
-			lineRgb = isExactMatch and fillRgb or LM.ColorOps:Hsv2Rgb(lineHsv) -- Avoid HSV round-trip drift when offsets are zero (exact matches)
-
+			lineRgb = LS_Shapes:ColorShifter(fillRgb, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB})
 			self.lineCol:SetValue(lineRgb)
 			self._notUndo = true
 			self:HandleMessage(self.LINECOLOR)
@@ -5211,8 +5179,8 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 
 							local fillColor = jShape.fMyStyle.fFillCol:GetValue(lDrawingFrame):AsColorStruct()
 							local lineColor = jShape.fMyStyle.fLineCol:GetValue(lDrawingFrame):AsColorStruct()
-							fillColor = LS_Shapes.useHsv and LS_Shapes:alterHSB(fillColor, colTable) or LS_Shapes:alterRGB(fillColor, colTable)
-							lineColor = LS_Shapes.useHsv and LS_Shapes:alterHSB(lineColor, colTable) or LS_Shapes:alterRGB(lineColor, colTable)
+							fillColor = LS_Shapes.useHsv and LS_Shapes:AlterHSB(fillColor, colTable) or LS_Shapes:AlterRGB(fillColor, colTable)
+							lineColor = LS_Shapes.useHsv and LS_Shapes:AlterHSB(lineColor, colTable) or LS_Shapes:AlterRGB(lineColor, colTable)
 
 							if (jShape.fSelected or not shape or layerSelCount > 1) then
 								if MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(1)) then
@@ -6407,7 +6375,7 @@ function LM.ColorOps:Ls_CrushColor(crusher, crushed, alpha) --(userdata, userdat
 	return LM.ColorOps:RgbColor(rgb.r, rgb.g, rgb.b, a)
 end
 
-function LS_Shapes:alterRGB(col, t) --(rgb_color, tbl) rgb_color -- Based on Mike Kelley's "mk_adjust_colors"
+function LS_Shapes:AlterRGB(col, t) --(rgb_color, tbl) rgb_color -- Based on Mike Kelley's "mk_adjust_colors"
 	col.r = LM.Clamp(col.r + t[1], 0, 255)
 	col.g = LM.Clamp(col.g + t[2], 0, 255)
 	col.b = LM.Clamp(col.b + t[3], 0, 255)
@@ -6415,22 +6383,22 @@ function LS_Shapes:alterRGB(col, t) --(rgb_color, tbl) rgb_color -- Based on Mik
 	return col
 end
 
-function LS_Shapes:alterHSB(col, t) --(rgb_color, tbl) rgb_color -- Based on Mike Kelley's "mk_adjust_colors"
+function LS_Shapes:AlterHSB(col, t) --(rgb_color, tbl) rgb_color -- Based on Mike Kelley's "mk_adjust_colors"
 	local myHSL = LM.rgb_color:new_local()
 	myHSL.r, myHSL.g, myHSL.b = col.r, col.g, col.b
-	local hslColor = self:convertRGB(myHSL)
+	local hslColor = self:ConvertRGB(myHSL)
 
 	-- Set newColor with values of fillColor/lineColor plus changeColor
 	hslColor.r = ((hslColor.r + t[1]) % 360) -- do hue
 	hslColor.g = LM.Clamp(hslColor.g + t[2], 0, 100) -- do saturation
 	hslColor.b = LM.Clamp(hslColor.b + t[3], 0, 100) -- do brightness
 
-	myHSL = self:convertHSB(hslColor)
+	myHSL = self:ConvertHSB(hslColor)
 	col.r, col.g, col.b = myHSL.r, myHSL.g, myHSL.b
 	return col
 end
 
-function LS_Shapes:convertRGB(col) --(rgb_color) rgb_color -- From Mike Kelley's "mk_adjust_colors"
+function LS_Shapes:ConvertRGB(col) --(rgb_color) rgb_color -- From Mike Kelley's "mk_adjust_colors"
 	-- Convert an RGB value into an HSL value.
 	local max, min, dif = 0, 0, 0
 	local brightness, saturation, hue = 0, 0, 0
@@ -6466,7 +6434,7 @@ function LS_Shapes:convertRGB(col) --(rgb_color) rgb_color -- From Mike Kelley's
 	return hsl
 end
 
-function LS_Shapes:convertHSB(col) --(rgb_color) rgb_color -- From Mike Kelley's "mk_adjust_colors"
+function LS_Shapes:ConvertHSB(col) --(rgb_color) rgb_color -- From Mike Kelley's "mk_adjust_colors"
 	-- Convert an HSB value into an RGB one
 	local p1, p2 = 0.00, 0.00
 	local R, G, B = 0, 0, 0
@@ -6503,6 +6471,48 @@ function LS_Shapes:convertHSB(col) --(rgb_color) rgb_color -- From Mike Kelley's
 	hsbcolor.g = math.floor(G * 255)
 	hsbcolor.b = math.floor(B * 255)
 	return hsbcolor
+end
+
+---Ink & Paint helper to shift a color in HSB space using directional offsets with optional auto-hue.
+---@param col rgb_color Source RGB color to transform
+---@param deltas table|hsv_color Optional H/S/V offsets (falls back to Auto-Ink S/B settings)
+---@param invert? boolean Invert deltas (e.g., for Auto-Paint workflows, defaults to false)
+---@return rgb_color|nil Derived color, or nil if col is missing
+function LS_Shapes:ColorShifter(col, deltas, invert)
+	if (col == nil) then return nil end
+
+	local dH = (deltas and deltas.h or 0) * (invert and -1 or 1)
+	local dS = (deltas and deltas.s or LS_Shapes.autoInkS) * (invert and -1 or 1)
+	local dB = (deltas and deltas.v or LS_Shapes.autoInkB) * (invert and -1 or 1)
+	local baseHueShift = 8
+	local darkThreshold = 25
+
+	-- Convert source color to HSB (0..255 Moho HSV space)
+	local srcHsv = LM.ColorOps:Rgb2Hsv(col)
+	local hDeg = (srcHsv.h / 255) * 360
+	local sPct = (srcHsv.s / 255) * 100
+	local bPct = (srcHsv.v / 255) * 100
+
+	-- Progressive hue auto-shift based on fill hue (0..360) and brightness (0..100) if rule is NOT an exact match
+	local isExactMatch = (math.abs(dH) < 0.001) and (math.abs(dS) < 0.001) and (math.abs(dB) < 0.001)
+	if not isExactMatch then
+		local dirHue = (hDeg >= 150 and hDeg <= 330) and 1 or -1 -- Cool vs. warm bias
+		local brightFactor = LM.Clamp(1 - (bPct / 100) * 0.6, 0.4, 1.0) -- Softer on bright fills
+		dH = dH + (dirHue * baseHueShift * brightFactor)
+	end
+
+	local effectiveDB = dB
+	if (bPct < darkThreshold) and (dB < 0) then
+		effectiveDB = -dB -- Flip dB sign to lighten when source starts getting too dark
+	end
+
+	local finalHDeg = (hDeg + dH) % 360
+	local outH = (finalHDeg / 360) * 255
+	local outS = LM.Clamp(sPct + dS, 0, 100) / 100 * 255
+	local outB = LM.Clamp(bPct + effectiveDB, 0, 100) / 100 * 255
+
+	local outHsv = LM.ColorOps:HsvColor(outH, outS, outB, col.a)
+	return isExactMatch and col or LM.ColorOps:Hsv2Rgb(outHsv) -- Avoid HSV round-trip drift when all offsets are zero (exact matches)
 end
 
 -------------
