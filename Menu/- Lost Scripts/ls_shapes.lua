@@ -4,7 +4,7 @@
 
 ScriptName = "LS_Shapes"
 ScriptBirth = "20220918-0248"
-ScriptBuild = "20261213-0144"
+ScriptBuild = "20261213-0444"
 ScriptVersion = "0.4.4"
 ScriptStage = "BETA"
 ScriptTarget = "Moho® 14.5+ Pro"
@@ -2206,12 +2206,14 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 					end
 					if LS_Shapes.multiMenuRules == false then
 						if shape and LS_Shapes.LM_SelectShape and LS_Shapes.LM_SelectShape.dragMode == 0 then
-							if (curveID >= 0 and segID >= 0) and shape.fHasOutline then -- An edge was clicked on
+							if LS_Shapes:DoubleClick(LS_Shapes.multiMode, 3, "recolor") then -- A shape was double-clicked: Recolor mode
+								LS_Shapes.multiMode = 3
+							elseif (curveID >= 0 and segID >= 0) and shape.fHasOutline then -- An edge with stroke was clicked on: Stroke mode
 								LS_Shapes.multiMode = 1
 							else
-								LS_Shapes.multiMode = 0
+								LS_Shapes.multiMode = 0 -- A shape's fill was clicked on: Fill Mode 
 							end
-						elseif LS_Shapes.LM_SelectShape and LS_Shapes.LM_SelectShape.dragMode > 0 then
+						elseif LS_Shapes.LM_SelectShape and LS_Shapes.LM_SelectShape.dragMode > 0 then -- A selected shape's effect handler was clicked on: FX Transform mode
 							LS_Shapes.multiMode = 2
 						end
 					end
@@ -4493,7 +4495,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 
 		local fillRgb, lineRgb = self.fillCol:Value(), nil
 		if LS_Shapes.autoInk and LS_Shapes.useHsv then -- Calculate HSB Auto-Inking once per FILLCOLOR event
-			lineRgb = LS_Shapes:ColorShifter(fillRgb, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB})
+			lineRgb = LS_Shapes:ColorDrifter(fillRgb, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB})
 			self.lineCol:SetValue(lineRgb)
 			self._notUndo = true
 			self:HandleMessage(self.LINECOLOR)
@@ -4608,7 +4610,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 		if (msg == self.AUTOINK) then -- One-shot Auto-Ink without changing toggle state
 			local state = LS_Shapes.autoInk -- Not needed, since this action shouldn't change state in this case!
 			LS_Shapes.autoInk = true -- Just in case more things needed to be done elsewhere (e.g., in Update())
-			
+
 			self.editingColor = true
 			self:HandleMessage(self.FILLCOLOR) -- Here is where the calls to self.FILLCOLOR, etc. should occur in this case, right?
 			self.editingColor = false
@@ -5196,7 +5198,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 
 								if affectStroke then
 									if affectFill and fillCol ~= nil and LS_Shapes.autoInk and LS_Shapes.useHsv then -- Derive stroke from the final applied fill color of this shape
-										lineColor = LS_Shapes:ColorShifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB})
+										lineColor = LS_Shapes:ColorDrifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB})
 									end
 									jShape.fMyStyle.fLineCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(lineColor, jShape.fMyStyle.fLineCol.value, crush))
 									jShape.fMyStyle.fLineCol:StoreValue()
@@ -5219,7 +5221,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 								end
 								if affectStroke then
 									if affectFill and fillCol ~= nil and LS_Shapes.autoInk and LS_Shapes.useHsv then
-										lineColor = LS_Shapes:ColorShifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB}) -- Derive stroke from the final applied fill color of this shape
+										lineColor = LS_Shapes:ColorDrifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB}) -- Derive stroke from the final applied fill color of this shape
 									end
 									local crushedLine = LM.ColorOps:Ls_CrushColor(lineColor, jShape.fMyStyle.fLineCol.value, crush)
 									if (crushedLine ~= nil) then
@@ -6509,18 +6511,18 @@ function LS_Shapes:ConvertHSB(col) --(rgb_color) rgb_color -- From Mike Kelley's
 	return hsbcolor
 end
 
----Ink & Paint helper to shift a color in HSB space using directional offsets with optional auto-hue.
+---Ink & Paint helper to drift/shift a color in HSB space using directional offsets with optional auto-hue.
 ---@param col rgb_color Source RGB color to transform
 ---@param deltas table|hsv_color Optional H/S/V offsets (falls back to Auto-Ink S/B settings)
 ---@param invert? boolean Invert deltas (e.g., for Auto-Paint workflows, defaults to false)
 ---@return rgb_color|nil Derived color, or nil if col is missing
-function LS_Shapes:ColorShifter(col, deltas, invert)
+function LS_Shapes:ColorDrifter(col, deltas, invert)
 	if (col == nil) then return nil end
 
 	local dH = (deltas and deltas.h or 0) * (invert and -1 or 1)
 	local dS = (deltas and deltas.s or LS_Shapes.autoInkS) * (invert and -1 or 1)
 	local dB = (deltas and deltas.v or LS_Shapes.autoInkB) * (invert and -1 or 1)
-	local baseHueShift = 8
+	local baseHueDrift = 8
 	local darkThreshold = 25
 
 	-- Convert source color to HSB (0..255 Moho HSV space)
@@ -6529,12 +6531,12 @@ function LS_Shapes:ColorShifter(col, deltas, invert)
 	local sPct = (srcHsv.s / 255) * 100
 	local bPct = (srcHsv.v / 255) * 100
 
-	-- Progressive hue auto-shift based on fill hue (0..360) and brightness (0..100) if rule is NOT an exact match
+	-- Progressive hue auto-drift based on fill hue (0..360) and brightness (0..100) if rule is NOT an exact match
 	local isExactMatch = (math.abs(dH) < 0.001) and (math.abs(dS) < 0.001) and (math.abs(dB) < 0.001)
 	if not isExactMatch then
 		local dirHue = (hDeg >= 150 and hDeg <= 330) and 1 or -1 -- Cool vs. warm bias
 		local brightFactor = LM.Clamp(1 - (bPct / 100) * 0.6, 0.4, 1.0) -- Softer on bright fills
-		dH = dH + (dirHue * baseHueShift * brightFactor)
+		dH = dH + (dirHue * baseHueDrift * brightFactor)
 	end
 
 	local effectiveDB = dB
@@ -6638,6 +6640,31 @@ function LS_Shapes:GetDraggingButton(...) --(LM_TextControl, LM_Slider, ...) int
 		end
 	end
 	return 0 -- No button is being dragged on any given widget
+end
+
+---Detects a double click from state change and elapsed ms (uses `self.doubleClicks[key]`, so namespace `key`, e.g. `ScriptName_key`, if moved later to LS?).
+---@param prevState any Previous state (must differ from curState to trigger)
+---@param curState any Current or target state
+---@param key? string Optional clock slot key when tracking multiple independent controls
+---@param speedFactor? number Multiplier applied to the default 300ms window (defaults to 1)
+---@return boolean True if a double click occurred within the allowed window
+function LS_Shapes:DoubleClick(prevState, curState, key, speedFactor)
+	key = key or "_default"
+	self.doubleClicks = self.doubleClicks or {}
+
+	if (prevState == nil) or (prevState == curState) then
+		self.doubleClicks[key] = nil
+		return false
+	end
+
+	local now, prevClock = os.clock(), self.doubleClicks[key]
+	if prevClock ~= nil and ((now - prevClock) * 1000) < (300 * (speedFactor or 1)) then
+		self.doubleClicks[key] = nil
+		return true
+	end
+
+	self.doubleClicks[key] = now -- Save current timestamp so the next call within the window can trigger
+	return false
 end
 
 function LS_Shapes:Lapse(wait) -- (float) bool, float
