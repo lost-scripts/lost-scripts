@@ -4,7 +4,7 @@
 
 ScriptName = "LS_Shapes"
 ScriptBirth = "20220918-0248"
-ScriptBuild = "20261212-2002"
+ScriptBuild = "20261213-0144"
 ScriptVersion = "0.4.4"
 ScriptStage = "BETA"
 ScriptTarget = "Moho® 14.5+ Pro"
@@ -5183,13 +5183,49 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 							lineColor = LS_Shapes.useHsv and LS_Shapes:AlterHSB(lineColor, colTable) or LS_Shapes:AlterRGB(lineColor, colTable)
 
 							if (jShape.fSelected or not shape or layerSelCount > 1) then
-								if MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(1)) then
-									jShape.fMyStyle.fFillCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(fillColor, jShape.fMyStyle.fFillCol.value, MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4))))
+								local affectFill = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(1))
+								local affectStroke = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(2))
+								local crush = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4))
+								local fillCol = nil
+
+								if affectFill then
+									fillCol = LM.ColorOps:Ls_CrushColor(fillColor, jShape.fMyStyle.fFillCol.value, crush)
+									jShape.fMyStyle.fFillCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(fillColor, jShape.fMyStyle.fFillCol.value, crush))
 									jShape.fMyStyle.fFillCol:StoreValue()
 								end
-								if MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(2)) then
-									jShape.fMyStyle.fLineCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(lineColor, jShape.fMyStyle.fLineCol.value, MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4))))
+
+								if affectStroke then
+									if affectFill and fillCol ~= nil and LS_Shapes.autoInk and LS_Shapes.useHsv then -- Derive stroke from the final applied fill color of this shape
+										lineColor = LS_Shapes:ColorShifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB})
+									end
+									jShape.fMyStyle.fLineCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(lineColor, jShape.fMyStyle.fLineCol.value, crush))
 									jShape.fMyStyle.fLineCol:StoreValue()
+								end
+							end
+
+
+							if (jShape.fSelected or not shape or layerSelCount > 1) then
+								local affectFill = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(1))
+								local affectStroke = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(2))
+								local crush = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4))
+								local fillCol = nil
+
+								if affectFill then
+									fillCol = LM.ColorOps:Ls_CrushColor(fillColor, jShape.fMyStyle.fFillCol.value, crush)
+									if (fillCol ~= nil) then
+										jShape.fMyStyle.fFillCol:SetValue(lDrawingFrame, fillCol)
+										jShape.fMyStyle.fFillCol:StoreValue()
+									end
+								end
+								if affectStroke then
+									if affectFill and fillCol ~= nil and LS_Shapes.autoInk and LS_Shapes.useHsv then
+										lineColor = LS_Shapes:ColorShifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB}) -- Derive stroke from the final applied fill color of this shape
+									end
+									local crushedLine = LM.ColorOps:Ls_CrushColor(lineColor, jShape.fMyStyle.fLineCol.value, crush)
+									if (crushedLine ~= nil) then
+										jShape.fMyStyle.fLineCol:SetValue(lDrawingFrame, crushedLine)
+										jShape.fMyStyle.fLineCol:StoreValue()
+									end
 								end
 							end
 						end
