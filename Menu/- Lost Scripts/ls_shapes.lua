@@ -4,7 +4,7 @@
 
 ScriptName = "LS_Shapes"
 ScriptBirth = "20220918-0248"
-ScriptBuild = "20261213-0444"
+ScriptBuild = "20261214-0340"
 ScriptVersion = "0.4.4"
 ScriptStage = "BETA"
 ScriptTarget = "Moho® 14.5+ Pro"
@@ -70,7 +70,7 @@ function LS_Shapes:LoadPrefs(prefs) --print("LS_Shapes:LoadPrefs(" .. tostring(p
 	self.multiFlags = prefs:GetInt("LS_Shapes.multiFlags", 0)
 	self.autoInk = prefs:GetBool("LS_Shapes.autoInk", false)
 	self.autoInkS = prefs:GetFloat("LS_Shapes.autoInkS", 15)
-	self.autoInkB = prefs:GetFloat("LS_Shapes.autoInkB", -33)
+	self.autoInkV = prefs:GetFloat("LS_Shapes.autoInkV", -33)
 	self.useHsv = prefs:GetBool("LS_Shapes.useHsv", false)
 	self.alertCantOpen = prefs:GetInt("LS_Shapes.alertCantOpen", 0)
 	self.alertShowInTools = prefs:GetInt("LS_Shapes.alertShowInTools", 0)
@@ -113,7 +113,7 @@ function LS_Shapes:SavePrefs(prefs) --print("LS_Shapes:SavePrefs(" .. tostring(p
 	prefs:SetInt("LS_Shapes.multiFlags", self.multiFlags)
 	prefs:SetBool("LS_Shapes.autoInk", self.autoInk)
 	prefs:SetFloat("LS_Shapes.autoInkS", self.autoInkS)
-	prefs:SetFloat("LS_Shapes.autoInkB", self.autoInkB)
+	prefs:SetFloat("LS_Shapes.autoInkV", self.autoInkV)
 	prefs:SetBool("LS_Shapes.useHsv", self.useHsv)
 	prefs:SetInt("LS_Shapes.alertCantOpen", self.alertCantOpen)
 	prefs:SetInt("LS_Shapes.alertShowInTools", self.alertShowInTools)
@@ -147,7 +147,7 @@ function LS_Shapes:ResetPrefs()
 	LS_Shapes.multiFlags = 1 -- 1: Affects Fills, 2: Affects Strokes, 4: Affects Alpha, 8: ...
 	LS_Shapes.autoInk = false
 	LS_Shapes.autoInkS = 15
-	LS_Shapes.autoInkB = -33
+	LS_Shapes.autoInkV = -33
 	LS_Shapes.useHsv = false
 	LS_Shapes.alertCantOpen = 0
 	LS_Shapes.alertShowInTools = 0
@@ -669,7 +669,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				l:AddChild(d.fillColOverride, LM.GUI.ALIGN_FILL, 0)
 				
 				l:AddPadding(4)
-				d.autoInkBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_autoink" .. (d.large and "_lg" or ""), MOHO.Localize("/LS/Shapes/AutoInk=Auto-Ink (<shift> Keep Active, <ctrl> Set, <alt> Reset)"), true, self.AUTOINK, true)
+				d.autoInkBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_autoink" .. (d.large and "_lg" or ""), "", true, self.AUTOINK, true)
 				d.autoInkBut:SetShiftMessage(self.AUTOINK_SHIFT)
 				d.autoInkBut:SetCtrlMessage(self.AUTOINK_CTRL)
 				d.autoInkBut:SetAltMessage(self.AUTOINK_ALT)
@@ -1220,6 +1220,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			--d.brushMenu:InsertItem(3, MOHO.Localize("/Windows/Style/None=<None>"), 0, self.SELECTBRUSH + 2)
 		end
 
+		self.autoInkBut:SetToolTip(LS_Shapes.mode < 3 and string.format(MOHO.Localize("/LS/Shapes/AutoInk=Auto-Ink [%g%%,%g%%] (<shift> Keep Active, <ctrl> Set, <alt> Reset)"), LS_Shapes.Round(LS_Shapes.autoInkS, 1), LS_Shapes.Round(LS_Shapes.autoInkV, 1)) or "")
 		self.swapColBut:Enable(LS_Shapes.mode ~= 3 and not LM.ColorOps:SameColor(fillCol, lineCol))
 		self.brushMenu:UncheckAll()
 		self.brushMenu:SetCheckedLabel(brush, true)
@@ -4495,7 +4496,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 
 		local fillRgb, lineRgb = self.fillCol:Value(), nil
 		if LS_Shapes.autoInk and LS_Shapes.useHsv then -- Calculate HSB Auto-Inking once per FILLCOLOR event
-			lineRgb = LS_Shapes:ColorDrifter(fillRgb, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB})
+			lineRgb = LS_Shapes:ColorDrifter(fillRgb, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkV})
 			self.lineCol:SetValue(lineRgb)
 			self._notUndo = true
 			self:HandleMessage(self.LINECOLOR)
@@ -4617,7 +4618,6 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 
 			LS_Shapes.autoInk = state -- Return autoInk to its actual/previous state
 			self.autoInkBut:SetValue(LS_Shapes.autoInk) -- Ensure button state remains the same after clicked in this case! 
-			self:Update() -- Ensure Swap! button gets refreshed
 		elseif (msg == self.AUTOINK_SHIFT) then -- Toggle persistent autoInk state
 			LS_Shapes.autoInk = self.autoInkBut:Value()
 			self.autoInkBut:SetValue(LS_Shapes.autoInk)
@@ -4628,21 +4628,23 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			local fillRgb, lineRgb = self.fillCol:Value(), self.lineCol:Value()
 
 			if LM.ColorOps:SameColor(fillRgb, lineRgb) then -- Exact color match: zero out offsets cleanly (for colorsake pairs)
-				LS_Shapes.autoInkS, LS_Shapes.autoInkB = 0, 0
+				LS_Shapes.autoInkS, LS_Shapes.autoInkV = 0, 0
 			else
 				local fillHsv, lineHsv = LM.ColorOps:Rgb2Hsv(fillRgb), LM.ColorOps:Rgb2Hsv(lineRgb)
 				local fillS, fillB = (fillHsv.s / 255) * 100, (fillHsv.v / 255) * 100
 				local lineS, lineB = (lineHsv.s / 255) * 100, (lineHsv.v / 255) * 100
 
 				LS_Shapes.autoInkS = lineS - fillS
-				LS_Shapes.autoInkB = lineB - fillB
+				LS_Shapes.autoInkV = lineB - fillB
 			end
 			self.autoInkBut:SetValue(LS_Shapes.autoInk)
+
 		elseif (msg == self.AUTOINK_ALT) then -- Just reset relative HSB rule to defaults
 			LS_Shapes.autoInkS = 15
-			LS_Shapes.autoInkB = -33
+			LS_Shapes.autoInkV = -33
 			self.autoInkBut:SetValue(LS_Shapes.autoInk)
 		end
+		self:Update() -- Ensure tooltip and Swap button gets refreshed!
 	elseif (msg == self.LINE) then -- SEC. LINE MOD.
 		if (mesh ~= nil and shape ~= nil) then
 			shape.fHasOutline = self.lineCheck:Value()
@@ -5198,7 +5200,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 
 								if affectStroke then
 									if affectFill and fillCol ~= nil and LS_Shapes.autoInk and LS_Shapes.useHsv then -- Derive stroke from the final applied fill color of this shape
-										lineColor = LS_Shapes:ColorDrifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB})
+										lineColor = LS_Shapes:ColorDrifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkV})
 									end
 									jShape.fMyStyle.fLineCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(lineColor, jShape.fMyStyle.fLineCol.value, crush))
 									jShape.fMyStyle.fLineCol:StoreValue()
@@ -5221,7 +5223,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 								end
 								if affectStroke then
 									if affectFill and fillCol ~= nil and LS_Shapes.autoInk and LS_Shapes.useHsv then
-										lineColor = LS_Shapes:ColorDrifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkB}) -- Derive stroke from the final applied fill color of this shape
+										lineColor = LS_Shapes:ColorDrifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkV}) -- Derive stroke from the final applied fill color of this shape
 									end
 									local crushedLine = LM.ColorOps:Ls_CrushColor(lineColor, jShape.fMyStyle.fLineCol.value, crush)
 									if (crushedLine ~= nil) then
@@ -6521,7 +6523,7 @@ function LS_Shapes:ColorDrifter(col, deltas, invert)
 
 	local dH = (deltas and deltas.h or 0) * (invert and -1 or 1)
 	local dS = (deltas and deltas.s or LS_Shapes.autoInkS) * (invert and -1 or 1)
-	local dB = (deltas and deltas.v or LS_Shapes.autoInkB) * (invert and -1 or 1)
+	local dB = (deltas and deltas.v or LS_Shapes.autoInkV) * (invert and -1 or 1)
 	local baseHueDrift = 8
 	local darkThreshold = 25
 
@@ -7215,8 +7217,13 @@ function LS_Shapes.BiasedRandom (prob, range, n) --(int, int, int) int
 	return math.random () < prob and range or math.random(n + 1, range)
 end
 
-function LS_Shapes.Round(x, n) --(float, int) int
-	return tonumber(string.format("%." .. (n or 0) .. "f", x))
+---Round x to n decimal places normalizing -0 to 0.
+---@param x number The number to round
+---@param n? integer Maximum number of decimals (defaults to 0)
+---@return number The rounded and normalized value
+function LS_Shapes.Round(x, n)
+	local val = tonumber(string.format("%." .. (n or 0) .. "f", x or 0)) or 0
+	return val + 0
 end
 
 function LS_Shapes.Abbreviator(s) --(char) char, int
